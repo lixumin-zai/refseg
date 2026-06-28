@@ -1,0 +1,11 @@
+.env
+.secrets.toml
+checkpoints/
+lightning_logs/
+__pycache__/
+*.py[cod]
+*$py.class
+data/images_pick_svg/
+data/masks/
+.DS_Store
+

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qwen3.5-VL-Seg 模型架构示意图</title>
+    <style>
+        :root {
+            --bg-color: #f8f9fa;
+            --box-bg: #ffffff;
+            --text-main: #333333;
+            --text-muted: #666666;
+            --border-color: #e0e0e0;
+            
+            --input-color: #4a90e2;
+            --llm-color: #f39c12;
+            --decoder-color: #27ae60;
+            --output-color: #e74c3c;
+            --arrow-color: #95a5a6;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            margin-bottom: 40px;
+            text-align: center;
+            font-size: 1.1em;
+        }
+
+        .diagram-container {
+            background: var(--box-bg);
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+            padding: 40px;
+            width: 100%;
+            max-width: 1200px;
+            overflow-x: auto;
+        }
+
+        svg {
+            width: 100%;
+            height: auto;
+            min-width: 1000px;
+        }
+
+        /* SVG Styles */
+        .node text {
+            font-family: inherit;
+            pointer-events: none;
+        }
+        
+        .node-title {
+            font-weight: bold;
+            font-size: 16px;
+            fill: #ffffff;
+        }
+        
+        .node-desc {
+            font-size: 12px;
+            fill: rgba(255, 255, 255, 0.9);
+        }
+
+        .module-bg {
+            fill: #fdfdfd;
+            stroke: var(--border-color);
+            stroke-width: 2;
+            stroke-dasharray: 5,5;
+            rx: 12;
+        }
+        
+        .module-title {
+            font-weight: bold;
+            font-size: 18px;
+            fill: var(--text-muted);
+        }
+
+        .arrow {
+            stroke: var(--arrow-color);
+            stroke-width: 3;
+            fill: none;
+            marker-end: url(#arrowhead);
+        }
+        
+        .arrow-dashed {
+            stroke: var(--arrow-color);
+            stroke-width: 2;
+            stroke-dasharray: 6,4;
+            fill: none;
+            marker-end: url(#arrowhead-dashed);
+        }
+
+        .arrow-label {
+            font-size: 12px;
+            fill: var(--text-muted);
+            background: white;
+        }
+
+        /* Hover effects */
+        .interactive-group {
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+        .interactive-group:hover .node-rect {
+            filter: brightness(1.1);
+            stroke-width: 3;
+        }
+        
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Qwen3.5-VL-Seg 模型架构</h1>
+    <div class="subtitle">Unlocking Open-World Referring Segmentation with Vision-Language Grounding</div>
+
+    <div class="diagram-container">
+        <svg viewBox="0 0 1200 700" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <!-- Arrow markers -->
+                <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                    <polygon points="0 0, 10 3.5, 0 7" fill="#95a5a6" />
+                </marker>
+                <marker id="arrowhead-dashed" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                    <polygon points="0 0, 10 3.5, 0 7" fill="#95a5a6" />
+                </marker>
+                
+                <!-- Drop shadow for nodes -->
+                <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+                    <feDropShadow dx="0" dy="4" stdDeviation="4" flood-opacity="0.15" />
+                </filter>
+
+                <!-- Gradients -->
+                <linearGradient id="grad-input" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#5dade2" />
+                    <stop offset="100%" stop-color="#2980b9" />
+                </linearGradient>
+                <linearGradient id="grad-llm" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#f5b041" />
+                    <stop offset="100%" stop-color="#d35400" />
+                </linearGradient>
+                <linearGradient id="grad-decoder" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#58d68d" />
+                    <stop offset="100%" stop-color="#1e8449" />
+                </linearGradient>
+                <linearGradient id="grad-output" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#ec7063" />
+                    <stop offset="100%" stop-color="#c0392b" />
+                </linearGradient>
+            </defs>
+
+            <!-- ================= BACKGROUND MODULES ================= -->
+            <!-- Qwen3.5-VL Base Module -->
+            <rect x="250" y="50" width="300" height="400" class="module-bg" />
+            <text x="400" y="80" text-anchor="middle" class="module-title">Qwen3.5-VL 基座 (MLLM)</text>
+
+            <!-- Mask Decoder Module -->
+            <rect x="650" y="50" width="350" height="600" class="module-bg" />
+            <text x="825" y="80" text-anchor="middle" class="module-title">Box-guided Mask Decoder</text>
+
+            <!-- ================= ARROWS (Connections) ================= -->
+            <!-- Input to LLM -->
+            <path d="M 180 180 L 260 180" class="arrow" />
+            <path d="M 180 280 L 260 280" class="arrow" />
+            
+            <!-- LLM internal -->
+            <path d="M 400 210 L 400 250" class="arrow" />
+            <path d="M 400 310 L 400 350" class="arrow" />
+
+            <!-- LLM to Decoder -->
+            <path d="M 540 180 L 700 180" class="arrow" /> <!-- ViT to Adapter -->
+            <text x="620" y="170" text-anchor="middle" class="arrow-label">多尺度 ViT 特征</text>
+            
+            <path d="M 540 380 L 700 380" class="arrow" /> <!-- Bbox to Query -->
+            <text x="620" y="370" text-anchor="middle" class="arrow-label">BBox 坐标先验</text>
+            
+            <path d="M 400 410 L 400 460 L 700 460" class="arrow-dashed" /> <!-- Text to Query -->
+            <text x="550" y="450" text-anchor="middle" class="arrow-label">语义特征 (Hidden States)</text>
+
+            <!-- Decoder internal -->
+            <path d="M 825 210 L 825 250" class="arrow" />
+            <path d="M 825 310 L 825 350" class="arrow" />
+            <path d="M 825 410 L 825 490" class="arrow" />
+            
+            <!-- Iterative Refinement loop -->
+            <path d="M 825 550 L 825 580" class="arrow" />
+            <path d="M 720 520 C 650 520, 650 380, 700 380" class="arrow-dashed" />
+            <text x="640" y="470" text-anchor="middle" class="arrow-label" transform="rotate(-90 640 470)">特征池化反馈</text>
+
+            <!-- Decoder to Output -->
+            <path d="M 940 520 L 1040 520" class="arrow" />
+            <path d="M 940 610 L 1040 610" class="arrow" />
+
+
+            <!-- ================= NODES ================= -->
+
+            <!-- 1. INPUTS -->
+            <g class="interactive-group" transform="translate(30, 150)">
+                <rect x="0" y="0" width="150" height="60" rx="8" fill="url(#grad-input)" class="node-rect" filter="url(#shadow)"/>
+                <text x="75" y="25" text-anchor="middle" class="node-title">输入图像</text>
+                <text x="75" y="45" text-anchor="middle" class="node-desc">(Image / Pixel Values)</text>
+            </g>
+
+            <g class="interactive-group" transform="translate(30, 250)">
+                <rect x="0" y="0" width="150" height="60" rx="8" fill="url(#grad-input)" class="node-rect" filter="url(#shadow)"/>
+                <text x="75" y="25" text-anchor="middle" class="node-title">文本指令</text>
+                <text x="75" y="45" text-anchor="middle" class="node-desc">"Find the red car..."</text>
+            </g>
+
+            <!-- 2. QWEN BASE -->
+            <g class="interactive-group" transform="translate(280, 150)">
+                <rect x="0" y="0" width="240" height="60" rx="8" fill="url(#grad-llm)" class="node-rect" filter="url(#shadow)"/>
+                <text x="120" y="25" text-anchor="middle" class="node-title">Vision Encoder (ViT)</text>
+                <text x="120" y="45" text-anchor="middle" class="node-desc">提取多尺度视觉表示</text>
+            </g>
+
+            <g class="interactive-group" transform="translate(280, 250)">
+                <rect x="0" y="0" width="240" height="60" rx="8" fill="url(#grad-llm)" class="node-rect" filter="url(#shadow)"/>
+                <text x="120" y="25" text-anchor="middle" class="node-title">LLM Text Encoder</text>
+                <text x="120" y="45" text-anchor="middle" class="node-desc">融合图像与文本上下文</text>
+            </g>
+            
+            <g class="interactive-group" transform="translate(280, 350)">
+                <rect x="0" y="0" width="240" height="60" rx="8" fill="url(#grad-llm)" class="node-rect" filter="url(#shadow)"/>
+                <text x="120" y="25" text-anchor="middle" class="node-title">Bounding Box Prediction</text>
+                <text x="120" y="45" text-anchor="middle" class="node-desc">输出结构化坐标先验 [x1,y1,x2,y2]</text>
+            </g>
+
+
+            <!-- 3. MASK DECODER -->
+            <g class="interactive-group" transform="translate(700, 150)">
+                <rect x="0" y="0" width="250" height="60" rx="8" fill="url(#grad-decoder)" class="node-rect" filter="url(#shadow)"/>
+                <text x="125" y="25" text-anchor="middle" class="node-title">1. 空间特征注入</text>
+                <text x="125" y="45" text-anchor="middle" class="node-desc">Spatial Adapters 适配 ViT 特征</text>
+            </g>
+
+            <g class="interactive-group" transform="translate(700, 250)">
+                <rect x="0" y="0" width="250" height="60" rx="8" fill="url(#grad-decoder)" class="node-rect" filter="url(#shadow)"/>
+                <text x="125" y="25" text-anchor="middle" class="node-title">3. 高分辨率像素融合</text>
+                <text x="125" y="45" text-anchor="middle" class="node-desc">Box-guided Pixel Fusion (Soft Gating)</text>
+            </g>
+
+            <g class="interactive-group" transform="translate(700, 350)">
+                <rect x="0" y="0" width="250" height="60" rx="8" fill="url(#grad-decoder)" class="node-rect" filter="url(#shadow)"/>
+                <text x="125" y="25" text-anchor="middle" class="node-title">2. 空间-语义 Query 构建</text>
+                <text x="125" y="45" text-anchor="middle" class="node-desc">融合 BBox 几何与 LLM 语义特征</text>
+            </g>
+
+            <g class="interactive-group" transform="translate(720, 490)">
+                <rect x="0" y="0" width="210" height="60" rx="8" fill="url(#grad-decoder)" class="node-rect" filter="url(#shadow)"/>
+                <text x="105" y="25" text-anchor="middle" class="node-title">Coarse Mask 预测</text>
+                <text x="105" y="45" text-anchor="middle" class="node-desc">第一轮掩码生成</text>
+            </g>
+            
+            <g class="interactive-group" transform="translate(720, 580)">
+                <rect x="0" y="0" width="210" height="60" rx="8" fill="url(#grad-decoder)" class="node-rect" filter="url(#shadow)"/>
+                <text x="105" y="25" text-anchor="middle" class="node-title">4. 迭代式 Query 细化</text>
+                <text x="105" y="45" text-anchor="middle" class="node-desc">Mask-aware Query Refinement</text>
+            </g>
+
+
+            <!-- 4. OUTPUTS -->
+            <g class="interactive-group" transform="translate(1040, 490)">
+                <rect x="0" y="0" width="130" height="60" rx="8" fill="url(#grad-output)" class="node-rect" filter="url(#shadow)"/>
+                <text x="65" y="35" text-anchor="middle" class="node-title">粗掩码 (Coarse)</text>
+            </g>
+
+            <g class="interactive-group" transform="translate(1040, 580)">
+                <rect x="0" y="0" width="130" height="60" rx="8" fill="url(#grad-output)" class="node-rect" filter="url(#shadow)"/>
+                <text x="65" y="25" text-anchor="middle" class="node-title">精细掩码</text>
+                <text x="65" y="45" text-anchor="middle" class="node-desc">Fine-grained Mask</text>
+            </g>
+
+        </svg>
+    </div>
+
+    <div class="legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background: linear-gradient(to bottom right, #5dade2, #2980b9);"></div>
+            <span>多模态输入</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: linear-gradient(to bottom right, #f5b041, #d35400);"></div>
+            <span>Qwen3.5-VL 基座</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: linear-gradient(to bottom right, #58d68d, #1e8449);"></div>
+            <span>轻量级 Mask Decoder</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: linear-gradient(to bottom right, #ec7063, #c0392b);"></div>
+            <span>预测输出</span>
+        </div>
+    </div>
+
+</body>
+</html>
